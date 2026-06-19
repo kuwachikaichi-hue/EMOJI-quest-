@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>EMOJI CORE HUNTER</title>
+<style>
+  :root{
+    --blue:#3b82f6;
+    --purple:#8b5cf6;
+    --cyan:#22d3ee;
+    --bg1:#0f0c29;
+    --bg2:#302b63;
+    --bg3:#24243e;
+    --panel:#1a1830ee;
+    --gold:#ffd24d;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none;}
+  html,body{
+    margin:0; padding:0; height:100%; overflow:hidden;
+    font-family:"Hiragino Sans","Yu Gothic",sans-serif;
+    background:linear-gradient(135deg,var(--bg1),var(--bg2),var(--bg3));
+    color:#fff;
+  }
+  #app{
+    position:relative; width:100%; height:100vh; max-width:560px; margin:0 auto;
+    background:radial-gradient(circle at 50% 0%, #2a2660 0%, #100e26 80%);
+    overflow:hidden; box-shadow:0 0 40px #000a;
+  }
+  /* ---------- Top bar ---------- */
+  #topbar{
+    position:absolute; top:0; left:0; right:0; height:54px;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0 12px; z-index:50;
+    background:linear-gradient(180deg,#000000aa,transparent);
+  }
+  #topbar .stat{
+    display:flex; gap:10px; font-size:13px; font-weight:bold;
+  }
+  #topbar .stat span{
+    background:#00000066; padding:4px 8px; border-radius:10px; border:1px solid #ffffff22;
+  }
+  #menuBtn{
+    width:40px; height:40px; border-radius:12px; border:1px solid #ffffff33;
+    background:#00000066; color:#fff; font-size:20px; display:flex; align-items:center; justify-content:center;
+  }
+  /* ---------- Screens ---------- */
+  .screen{
+    position:absolute; inset:0; display:none; flex-direction:column;
+  }
+  .screen.active{display:flex;}
+  /* ---------- World map ---------- */
+  #world{
+    justify-content:center; align-items:center;
+  }
+  #worldArea{
+    position:relative; width:100%; height:100%;
+    background-size:cover; background-position:center;
+    transition:background 0.4s;
+  }
+  .area-fukurin{ background:radial-gradient(circle at 50% 30%, #1b4d2e, #0c1f12 80%); }
+  .area-rainmei{ background:radial-gradient(circle at 50% 30%, #4d3f1b, #1f1a0c 80%); }
+  .area-hyougen{ background:radial-gradient(circle at 50% 30%, #1b3a4d, #0c171f 80%); }
+  .area-kazan{ background:radial-gradient(circle at 50% 30%, #4d1b1b, #1f0c0c 80%); }
+  .area-shin'en{ background:radial-gradient(circle at 50% 30%, #2c1b4d, #120c1f 80%); }
+  .area-seikai{ background:radial-gradient(circle at 50% 30%, #1b1b4d, #0c0c1f 80%); }
+  .building{
+    position:absolute; transform:translate(-50%,-50%);
+    width:64px; height:64px; display:flex; flex-direction:column; align-items:center; gap:2px;
+    font-size:32px; filter:drop-shadow(0 2px 4px #000a);
+    animation:bob 2.4s ease-in-out infinite;
+  }
+  .building span.label{
+    font-size:10px; background:#000000aa; padding:1px 6px; border-radius:8px; white-space:nowrap;
+  }
+  @keyframes bob{ 0%,100%{transform:translate(-50%,-50%) translateY(0);} 50%{transform:translate(-50%,-50%) translateY(-6px);} }
+  .building:active{ transform:translate(-50%,-50%) scale(0.9); }
+  .sparkle{
+    position:absolute; font-size:14px; opacity:0; pointer-events:none;
+    animation:sparkle 1.6s ease-in-out infinite;
+  }
+  @keyframes sparkle{ 0%,100%{opacity:0; transform:translateY(0);} 50%{opacity:1; transform:translateY(-10px);} }
+
+  #areaSelectBar{
+    position:absolute; bottom:84px; left:0; right:0;
+    display:flex; gap:8px; overflow-x:auto; padding:8px 12px;
+    z-index:40;
+  }
+  .area-chip{
+    flex:0 0 auto; padding:8px 12px; border-radius:14px; font-size:12px; font-weight:bold;
+    background:#00000077; border:1px solid #ffffff33; white-space:nowrap;
+  }
+  .area-chip.active{ background:linear-gradient(135deg,var(--blue),var(--purple)); border-color:#fff; }
+
+  /* ---------- Bottom Nav ---------- */
+  #bottomnav{
+    position:absolute; bottom:0; left:0; right:0; height:74px; z-index:50;
+    display:flex; align-items:center; justify-content:space-around;
+    background:linear-gradient(0deg,#000000cc,transparent);
+  }
+  .navbtn{
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    font-size:22px; color:#fff; opacity:0.7;
+  }
+  .navbtn span.t{font-size:10px; font-weight:bold;}
+  .navbtn.active{ opacity:1; text-shadow:0 0 10px var(--cyan); }
+
+  /* ---------- Generic panel ---------- */
+  .panel-header{
+    padding:14px 16px 8px; font-size:18px; font-weight:900; display:flex; align-items:center; gap:8px;
+    text-shadow:0 0 12px var(--purple);
+  }
+  .panel-body{ flex:1; overflow-y:auto; padding:0 14px 90px; }
+  .backbtn{
+    position:absolute; top:60px; left:10px; z-index:60;
+    background:#00000088; border:1px solid #ffffff33; border-radius:10px;
+    padding:6px 10px; font-size:13px; color:#fff;
+  }
+
+  /* ---------- Battle ---------- */
+  #battleScreen{ justify-content:center; align-items:center; text-align:center; }
+  #battleStage{
+    width:90%; height:50%; position:relative; display:flex; align-items:center; justify-content:space-around;
+    background:radial-gradient(circle, #2a2660, #0c0a1f); border-radius:20px; border:1px solid #ffffff22;
+    margin-bottom:14px;
+  }
+  .battler{ font-size:64px; transition:transform 0.15s; filter:drop-shadow(0 6px 10px #000a); }
+  .battler.hit{ transform:scale(0.8) rotate(8deg); filter:drop-shadow(0 0 14px red); }
+  #vsmark{ font-size:20px; font-weight:900; opacity:0.6; }
+  #battleLog{
+    font-size:14px; min-height:24px; margin-bottom:10px; font-weight:bold; color:var(--cyan);
+  }
+  .hpbar-wrap{ width:90%; height:10px; background:#000; border-radius:6px; overflow:hidden; border:1px solid #ffffff33; margin:4px auto;}
+  .hpbar{ height:100%; background:linear-gradient(90deg,#ef4444,#f87171); width:100%; transition:width 0.2s;}
+  .actionbtn{
+    margin-top:18px; padding:14px 36px; border-radius:18px; font-size:16px; font-weight:900;
+    background:linear-gradient(135deg,var(--blue),var(--purple)); border:1px solid #fff5;
+    box-shadow:0 4px 14px #0006;
+  }
+  .actionbtn:active{ transform:scale(0.95); }
+  #bossWarning{
+    position:absolute; inset:0; background:#000; display:none; align-items:center; justify-content:center;
+    flex-direction:column; gap:14px; z-index:200;
+  }
+  #bossWarning.show{ display:flex; }
+  #bossWarning .w1{ font-size:34px; font-weight:900; color:#ff3b3b; letter-spacing:4px; animation:flash 0.3s infinite; }
+  @keyframes flash{ 50%{opacity:0.2;} }
+  #bossWarning .w2{ font-size:60px; }
+
+  /* ---------- Result toast ---------- */
+  #resultToast{
+    position:absolute; left:50%; bottom:120px; transform:translateX(-50%) translateY(20px);
+    background:#000000dd; border:1px solid var(--gold); border-radius:16px; padding:14px 20px;
+    text-align:center; opacity:0; pointer-events:none; transition:all 0.3s; z-index:120; min-width:200px;
+  }
+  #resultToast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  #resultToast .title{ color:var(--gold); font-weight:900; font-size:14px; margin-bottom:4px; }
+  #resultToast .rewards{ font-size:18px; }
+  .rare-burst{
+    position:absolute; left:50%; top:40%; transform:translate(-50%,-50%);
+    font-size:40px; opacity:0; z-index:130; pointer-events:none;
+  }
+  .rare-burst.show{ animation:burst 1.4s ease-out forwards; }
+  @keyframes burst{
+    0%{opacity:0; transform:translate(-50%,-50%) scale(0.3) rotate(0deg);}
+    20%{opacity:1; transform:translate(-50%,-50%) scale(1.3) rotate(120deg);}
+    70%{opacity:1; transform:translate(-50%,-50%) scale(1) rotate(300deg);}
+    100%{opacity:0; transform:translate(-50%,-50%) scale(0.8) rotate(360deg);}
+  }
+
+  /* ---------- Lab / Creation Grid ---------- */
+  #labGrid{
+    display:grid; grid-template-columns:repeat(5,1fr); gap:6px;
+    width:100%; max-width:320px; margin:10px auto; aspect-ratio:1;
+  }
+  .cell{
+    background:#0000005a; border:1px dashed #ffffff44; border-radius:10px;
+    display:flex; align-items:center; justify-content:center; font-size:24px; position:relative;
+  }
+  .cell.center{ border-color:var(--gold); box-shadow:0 0 10px #ffd24d55 inset; }
+  .cell.filled{ border-style:solid; background:#ffffff14; }
+  .core-tray{
+    display:flex; flex-wrap:wrap; gap:8px; padding:10px 0; max-height:30vh; overflow-y:auto;
+  }
+  .core-chip{
+    background:#1c1840; border:1px solid #ffffff33; border-radius:12px; padding:8px 10px;
+    font-size:22px; display:flex; align-items:center; gap:4px; position:relative;
+  }
+  .core-chip .qty{
+    font-size:10px; background:var(--purple); border-radius:8px; padding:1px 5px; position:absolute; bottom:-4px; right:-4px;
+  }
+  .core-chip.sel{ outline:2px solid var(--cyan); }
+  .slotlabel{ font-size:10px; opacity:0.6; text-align:center; margin-top:2px;}
+
+  /* ---------- Pokedex / monsters ---------- */
+  .mon-card{
+    background:#ffffff10; border:1px solid #ffffff22; border-radius:14px;
+    padding:10px; margin-bottom:8px; display:flex; align-items:center; gap:12px;
+  }
+  .mon-card .ico{ font-size:34px; }
+  .mon-card .info{ flex:1; }
+  .mon-card .name{ font-weight:900; font-size:15px; }
+  .mon-card .sub{ font-size:11px; opacity:0.7; }
+  .statline{
+    display:flex; justify-content:space-between; padding:8px 4px; border-bottom:1px solid #ffffff18; font-size:13px;
+  }
+
+  /* ---------- Shop / Guild ---------- */
+  .shop-item, .quest-item{
+    background:#ffffff10; border-radius:14px; padding:12px; margin-bottom:10px;
+    display:flex; align-items:center; gap:10px; border:1px solid #ffffff22;
+  }
+  .shop-item .ico, .quest-item .ico{ font-size:28px; }
+  .shop-item .info, .quest-item .info{ flex:1; }
+  .shop-item .name, .quest-item .name{ font-weight:bold; font-size:14px; }
+  .shop-item .desc, .quest-item .desc{ font-size:11px; opacity:0.7; }
+  .buybtn, .claimbtn{
+    background:linear-gradient(135deg,var(--blue),var(--cyan)); border:none; border-radius:10px;
+    padding:8px 12px; font-size:12px; font-weight:bold; color:#06121f;
+  }
+  .buybtn:disabled{ opacity:0.4; }
+
+  /* ---------- Menu sheet ---------- */
+  #menuSheet{
+    position:absolute; inset:0; background:#000000bb; z-index:300; display:none; align-items:flex-end;
+  }
+  #menuSheet.show{ display:flex; }
+  #menuSheetInner{
+    width:100%; background:linear-gradient(180deg,#221d4a,#120f28); border-radius:20px 20px 0 0;
+    padding:16px; max-height:70vh; overflow-y:auto;
+  }
+  .menu-row{
+    display:flex; align-items:center; gap:10px; padding:12px 6px; border-bottom:1px solid #ffffff14; font-size:14px;
+  }
+  .menu-row .ico{ font-size:20px; width:26px; text-align:center; }
+
+  ::-webkit-scrollbar{ width:0; height:0; }
+
+  .toast-small{
+    position:fixed; top:64px; left:50%; transform:translateX(-50%);
+    background:#000000dd; padding:8px 16px; border-radius:10px; font-size:13px; z-index:500;
+    border:1px solid #ffffff33; opacity:0; transition:opacity 0.3s; pointer-events:none;
+  }
+  .toast-small.show{ opacity:1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <div class="stat">
+      <span>💰 <b id="goldVal">0</b></span>
+      <span>⭐ <b id="expVal">0</b></span>
+    </div>
+    <div id="menuBtn">☰</div>
+  </div>
+
+  <!-- WORLD SCREEN -->
+  <div class="screen active" id="screen-world">
+    <div id="worldArea" class="area-fukurin">
+      <!-- buildings injected by JS -->
+    </div>
+    <div id="areaSelectBar"></div>
+  </div>
+
+  <!-- BATTLE SCREEN -->
+  <div class="screen" id="screen-battle">
+    <div id="battleLog">敵を探しています…</div>
+    <div id="battleStage">
+      <div class="battler" id="playerIcon">🧙</div>
+      <div id="vsmark">VS</div>
+      <div class="battler" id="enemyIcon">❓</div>
+    </div>
+    <div style="width:90%">
+      <div class="hpbar-wrap"><div class="hpbar" id="enemyHp"></div></div>
+    </div>
+    <button class="actionbtn" id="encounterBtn">⚔️ 探索して戦う</button>
+    <div id="bossWarning">
+      <div class="w1">WARNING</div>
+      <div class="w2">⚠️ BOSS ⚠️</div>
+    </div>
+  </div>
+
+  <!-- LAB SCREEN -->
+  <div class="screen" id="screen-lab">
+    <div class="panel-header">🎨 創造ラボ</div>
+    <div class="panel-body">
+      <div id="labGrid"></div>
+      <div style="text-align:center; margin:8px 0; font-size:13px; opacity:0.8;" id="labPreview">中央に種族コアを置いてください</div>
+      <div style="text-align:center;">
+        <button class="actionbtn" id="createBtn">✨ 創造する</button>
+      </div>
+      <h4 style="margin:18px 0 6px;">🧩 所持コア（タップして選択→マスをタップで配置）</h4>
+      <div class="core-tray" id="coreTray"></div>
+    </div>
+  </div>
+
+  <!-- POKEDEX SCREEN -->
+  <div class="screen" id="screen-dex">
+    <div class="panel-header">📚 図鑑</div>
+    <div class="panel-body">
+      <div class="statline"><span>創造数</span><b id="dexCreated">0</b></div>
+      <div class="statline"><span>討伐数</span><b id="dexDefeated">0</b></div>
+      <div class="statline"><span>ボス撃破</span><b id="dexBoss">0</b></div>
+      <h4 style="margin:14px 0 6px;">所持モンスター</h4>
+      <div id="monsterList"></div>
+    </div>
+  </div>
+
+  <!-- SHOP SCREEN -->
+  <div class="screen" id="screen-shop">
+    <div class="panel-header">🏪 ショップ</div>
+    <div class="panel-body" id="shopBody"></div>
+  </div>
+
+  <!-- GUILD SCREEN -->
+  <div class="screen" id="screen-guild">
+    <div class="panel-header">📚 ギルド</div>
+    <div class="panel-body">
+      <h4 style="margin:6px 0;">📜 クエスト</h4>
+      <div id="questBody"></div>
+      <h4 style="margin:18px 0 6px;">🏆 称号</h4>
+      <div id="titleBody"></div>
+    </div>
+  </div>
+
+  <!-- HOME SCREEN -->
+  <div class="screen" id="screen-home">
+    <div class="panel-header">🏠 自宅</div>
+    <div class="panel-body">
+      <p style="opacity:0.8; font-size:13px;">冒険の記録と倉庫を確認できます。</p>
+      <div class="statline"><span>所持金</span><b id="homeGold">0G</b></div>
+      <div class="statline"><span>経験値</span><b id="homeExp">0</b></div>
+      <div class="statline"><span>モンスター数</span><b id="homeMonCount">0</b></div>
+      <div style="text-align:center; margin-top:18px;">
+        <button class="actionbtn" id="saveBtn">💾 セーブする</button>
+      </div>
+      <div id="logArea" style="margin-top:16px; font-size:12px; opacity:0.7; max-height:200px; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div id="bottomnav">
+    <div class="navbtn active" data-screen="world"><div>🗺️</div><span class="t">マップ</span></div>
+    <div class="navbtn" data-screen="battle"><div>⚔️</div><span class="t">討伐</span></div>
+    <div class="navbtn" data-screen="lab"><div>🎨</div><span class="t">創造</span></div>
+    <div class="navbtn" data-screen="dex"><div>📚</div><span class="t">図鑑</span></div>
+    <div class="navbtn" data-screen="home"><div>🏠</div><span class="t">自宅</span></div>
+  </div>
+
+  <!-- RESULT TOAST -->
+  <div id="resultToast">
+    <div class="title">RESULT</div>
+    <div class="rewards" id="resultRewards"></div>
+  </div>
+  <div class="rare-burst" id="rareBurst">⭐✨✨✨</div>
+  <div class="toast-small" id="toastSmall"></div>
+
+  <!-- MENU SHEET -->
+  <div id="menuSheet">
+    <div id="menuSheetInner">
+      <div class="menu-row" data-go="dex"><div class="ico">📚</div>図鑑</div>
+      <div class="menu-row" data-go="guild"><div class="ico">🏆</div>実績・称号</div>
+      <div class="menu-row" data-go="home"><div class="ico">💾</div>セーブ</div>
+      <div class="menu-row" id="resetBtn"><div class="ico">⚠️</div>データをリセット</div>
+      <div class="menu-row" id="closeMenuBtn"><div class="ico">✖️</div>閉じる</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   データ定義
+========================================================= */
+const AREAS = [
+  { id:'fukurin', name:'森林地方', cls:'area-fukurin', enemies:['🐛','🐺','🐻'], boss:{icon:'🐻', name:'森王グランベア', hp:60}, unlock:0 },
+  { id:'rainmei', name:'雷鳴地方', cls:'area-rainmei', enemies:['🐤','🦊','🐲'], boss:{icon:'🐲', name:'雷帝ヴォルトドラゴン', hp:90}, unlock:5 },
+  { id:'hyougen', name:'氷原地方', cls:'area-hyougen', enemies:['🐺','🐧','🐻'], boss:{icon:'❄️', name:'氷皇フェンリル', hp:130}, unlock:12 },
+  { id:'kazan',   name:'火山地方', cls:'area-kazan', enemies:['🐍','🦁','🗿'], boss:{icon:'🦁', name:'炎獄獅子', hp:170}, unlock:20 },
+  { id:'shinen',  name:'深淵地方', cls:"area-shin'en", enemies:['👻','💀','😈'], boss:{icon:'😈', name:'奈落翼王', hp:220}, unlock:30 },
+  { id:'seikai',  name:'星界', cls:'area-seikai', enemies:['🌟','🐉','🦊'], boss:{icon:'🌌', name:'星界龍王', hp:300}, unlock:45 },
+];
+
+const RACE_CORES   = ['🐺','🦊','🐻','🦁','🐲','🐍','🦅','🦌','🐱','🐶','🐧','🐸','🦇','🦂','🕷️','🐢'];
+const ELEM_CORES   = ['🔥','💧','⚡','❄️','🌿','🌪️','☀️','🌙'];
+const SPECIAL_CORES= ['👑','💎','⭐','☠️','🪽','⚔️','🛡️','🌌'];
+const FACE_CORES   = ['😀','😎','😈','🤖','👻','😺'];
+const ALL_CORES = [...RACE_CORES, ...ELEM_CORES, ...SPECIAL_CORES, ...FACE_CORES];
+
+const TITLE_PREFIX = {
+  '🔥':'紅蓮', '💧':'蒼海', '⚡':'雷光', '❄️':'氷結', '🌿':'翠緑', '🌪️':'疾風', '☀️':'光輝', '🌙':'月影',
+  '👑':'覇王', '💎':'宝玉', '⭐':'星屑', '☠️':'死神', '🪽':'飛翔', '⚔️':'剣聖', '🛡️':'守護', '🌌':'銀河'
+};
+const RACE_NAME = {
+  '🐺':'狼','🦊':'狐','🐻':'熊','🦁':'獅子','🐲':'竜','🐍':'蛇','🦅':'鷲','🦌':'鹿',
+  '🐱':'猫','🐶':'犬','🐧':'ペンギン','🐸':'蛙','🦇':'蝙蝠','🦂':'蠍','🕷️':'蜘蛛','🐢':'亀'
+};
+const SUFFIX_BY_FACE = { '😀':'','😎':'・クール','😈':'・邪','🤖':'・機械','👻':'・幽','😺':'・猫又' };
+
+const TITLES = ['狼研究家','炎の王','星界征服者','創造神候補','討伐の覚醒者','コア収集家','図鑑制覇者','氷原の覇者'];
+
+const SHOP_ITEMS = [
+  { id:'bag1', icon:'🎒', name:'バッグ拡張+10', desc:'コア所持上限を増やす', price:200 },
+  { id:'potion', icon:'🧪', name:'活力の雫', desc:'討伐の獲得経験値+20%（1時間）', price:120 },
+  { id:'core_pack', icon:'📦', name:'ランダムコアパック', desc:'コアをランダムで3個獲得', price:150 },
+  { id:'gold_charm', icon:'🪙', name:'金運のお守り', desc:'討伐報酬のお金+15%（1時間）', price:180 },
+];
+
+const QUESTS = [
+  { id:'q1', icon:'⚔️', name:'はじめての討伐', desc:'敵を5体倒す', goal:5, type:'defeat', reward:{gold:100, exp:20} },
+  { id:'q2', icon:'🎨', name:'はじめての創造', desc:'モンスターを1体創造する', goal:1, type:'create', reward:{gold:150, exp:30} },
+  { id:'q3', icon:'👑', name:'コア収集家', desc:'コアを20個集める', goal:20, type:'coreTotal', reward:{gold:200, exp:40} },
+  { id:'q4', icon:'🐻', name:'森のボス討伐', desc:'森王グランベアを倒す', goal:1, type:'boss', reward:{gold:500, exp:100} },
+];
+
+/* =========================================================
+   ステート
+========================================================= */
+let state = {
+  gold: 100,
+  exp: 0,
+  cores: {},          // emoji -> qty
+  monsters: [],        // {name, icon, parts:{...}}
+  stats: { created:0, defeated:0, bossDefeated:0 },
+  unlockedAreas: ['fukurin'],
+  currentArea: 'fukurin',
+  questProgress: {},   // id -> count
+  questClaimed: {},
+  log: []
+};
+
+function load(){
+  try{
+    const raw = localStorage.getItem('emoji_core_hunter_save');
+    if(raw){ state = Object.assign(state, JSON.parse(raw)); }
+  }catch(e){}
+}
+function save(){
+  localStorage.setItem('emoji_core_hunter_save', JSON.stringify(state));
+  showToastSmall('💾 セーブしました');
+}
+function addLog(msg){
+  state.log.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+  if(state.log.length>50) state.log.pop();
+}
+
+/* =========================================================
+   ユーティリティ
+========================================================= */
+function addCore(emoji, qty){
+  state.cores[emoji] = (state.cores[emoji]||0) + qty;
+}
+function totalCoreCount(){
+  return Object.values(state.cores).reduce((a,b)=>a+b,0);
+}
+function rand(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function showToastSmall(msg){
+  const t = document.getElementById('toastSmall');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>t.classList.remove('show'), 1600);
+}
+
+/* =========================================================
+   画面切り替え
+========================================================= */
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  document.querySelectorAll('.navbtn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.screen===name);
+  });
+  if(name==='lab') renderLab();
+  if(name==='dex') renderDex();
+  if(name==='shop') renderShop();
+  if(name==='guild') renderGuild();
+  if(name==='home') renderHome();
+  if(name==='world') renderWorld();
+}
+document.querySelectorAll('.navbtn').forEach(btn=>{
+  btn.addEventListener('click', ()=> showScreen(btn.dataset.screen));
+});
+
+/* =========================================================
+   トップバー更新
+========================================================= */
+function refreshTopbar(){
+  document.getElementById('goldVal').textContent = state.gold;
+  document.getElementById('expVal').textContent = state.exp;
+}
+
+/* =========================================================
+   ワールド画面
+========================================================= */
+const BUILDING_POS = {
+  home:  {x:'40%', y:'70%', icon:'🏠', label:'自宅', go:'home'},
+  lab:   {x:'25%', y:'40%', icon:'🎨', label:'創造ラボ', go:'lab'},
+  cave:  {x:'68%', y:'58%', icon:'⚔️', label:'洞窟入口', go:'battle'},
+  shop:  {x:'18%', y:'62%', icon:'🏪', label:'ショップ', go:'shop'},
+  guild: {x:'72%', y:'28%', icon:'📚', label:'ギルド', go:'guild'},
+  airport:{x:'50%', y:'14%', icon:'✈️', label:'空港', go:'airportPicker'},
+  fountain:{x:'50%', y:'48%', icon:'⛲', label:'広場', go:null},
+};
+
+function renderWorld(){
+  const area = AREAS.find(a=>a.id===state.currentArea);
+  const worldArea = document.getElementById('worldArea');
+  worldArea.className = '';
+  worldArea.classList.add(area.cls);
+  worldArea.innerHTML = '';
+  Object.entries(BUILDING_POS).forEach(([key,b])=>{
+    const div = document.createElement('div');
+    div.className = 'building';
+    div.style.left = b.x;
+    div.style.top = b.y;
+    div.innerHTML = `<div>${b.icon}</div><span class="label">${b.label}</span>`;
+    if(b.go){
+      div.addEventListener('click', ()=>{
+        if(b.go==='airportPicker'){ openAreaPicker(); }
+        else showScreen(b.go);
+      });
+    }
+    worldArea.appendChild(div);
+  });
+  renderAreaBar();
+}
+
+function renderAreaBar(){
+  const bar = document.getElementById('areaSelectBar');
+  bar.innerHTML = '';
+  AREAS.forEach(a=>{
+    const unlocked = state.unlockedAreas.includes(a.id);
+    const chip = document.createElement('div');
+    chip.className = 'area-chip' + (a.id===state.currentArea ? ' active':'');
+    chip.textContent = (unlocked ? '' : '🔒 ') + a.name;
+    chip.style.opacity = unlocked ? '1' : '0.5';
+    chip.addEventListener('click', ()=>{
+      if(!unlocked){
+        showToastSmall(`🔒 討伐数${a.unlock}でアンロック`);
+        return;
+      }
+      state.currentArea = a.id;
+      renderWorld();
+    });
+    bar.appendChild(chip);
+  });
+}
+function openAreaPicker(){
+  showToastSmall('下のエリア一覧からエリアを選んでください ✈️');
+}
+
+/* =========================================================
+   バトル
+========================================================= */
+let battleState = null; // {enemy, hp, maxHp, isBoss, areaIdx}
+
+function pickEnemy(){
+  const area = AREAS.find(a=>a.id===state.currentArea);
+  const bossReady = (state.stats.defeated > 0) && (state.stats.defeated % 15 === 0);
+  if(bossReady && !battleState?.justBoss){
+    return { icon: area.boss.icon, name: area.boss.name, hp: area.boss.hp, isBoss:true };
+  }
+  const icon = rand(area.enemies);
+  const hp = 12 + Math.floor(Math.random()*18);
+  return { icon, name:'野生の'+icon, hp, isBoss:false };
+}
+
+function startEncounter(){
+  document.getElementById('encounterBtn').disabled = true;
+  const enemy = pickEnemy();
+  battleState = { ...enemy, maxHp: enemy.hp };
+  document.getElementById('enemyIcon').textContent = enemy.icon;
+  document.getElementById('battleLog').textContent = enemy.isBoss ? 'ボスが現れた!' : `${enemy.icon} が現れた!`;
+  updateHpBar();
+
+  if(enemy.isBoss){
+    const w = document.getElementById('bossWarning');
+    w.classList.add('show');
+    document.getElementById('battleStage').style.opacity = 0.15;
+    shakeScreen();
+    setTimeout(()=>{
+      w.classList.remove('show');
+      document.getElementById('battleStage').style.opacity = 1;
+      runBattleLoop();
+    }, 1600);
+  } else {
+    runBattleLoop();
+  }
+}
+
+function shakeScreen(){
+  const app = document.getElementById('app');
+  app.style.transition = 'transform 0.05s';
+  let n=0;
+  const iv = setInterval(()=>{
+    app.style.transform = `translate(${(Math.random()*8-4)}px,${(Math.random()*8-4)}px)`;
+    n++;
+    if(n>10){ clearInterval(iv); app.style.transform=''; }
+  }, 40);
+}
+
+function updateHpBar(){
+  const pct = Math.max(0, (battleState.hp / battleState.maxHp) * 100);
+  document.getElementById('enemyHp').style.width = pct+'%';
+}
+
+function runBattleLoop(){
+  const playerIcon = document.getElementById('playerIcon');
+  const enemyIcon = document.getElementById('enemyIcon');
+  const dmgInterval = setInterval(()=>{
+    if(!battleState || battleState.hp<=0){ clearInterval(dmgInterval); return; }
+    const dmg = 4 + Math.floor(Math.random()*8);
+    battleState.hp -= dmg;
+    if(battleState.hp < 0) battleState.hp = 0;
+    enemyIcon.classList.add('hit');
+    setTimeout(()=>enemyIcon.classList.remove('hit'), 150);
+    updateHpBar();
+    document.getElementById('battleLog').textContent = `${dmg} ダメージ!`;
+    if(battleState.hp<=0){
+      clearInterval(dmgInterval);
+      setTimeout(()=>finishBattle(), 400);
+    }
+  }, 550 + Math.random()*250);
+}
+
+function finishBattle(){
+  const isBoss = battleState.isBoss;
+  const goldGain = isBoss ? 250 + Math.floor(Math.random()*150) : 10 + Math.floor(Math.random()*20);
+  const expGain = isBoss ? 80 + Math.floor(Math.random()*40) : 3 + Math.floor(Math.random()*6);
+  state.gold += goldGain;
+  state.exp += expGain;
+  state.stats.defeated += 1;
+  if(isBoss) state.stats.bossDefeated += 1;
+
+  // コア獲得
+  const coreDrops = [];
+  const dropCount = isBoss ? 3 + Math.floor(Math.random()*2) : (Math.random()<0.8 ? 1: 2);
+  let gotRare = false;
+  for(let i=0;i<dropCount;i++){
+    let pool = ELEM_CORES;
+    const roll = Math.random();
+    if(roll < 0.5) pool = RACE_CORES;
+    else if(roll < 0.8) pool = ELEM_CORES;
+    else if(roll < 0.95) pool = FACE_CORES;
+    else { pool = SPECIAL_CORES; gotRare = true; }
+    const core = rand(pool);
+    addCore(core, 1);
+    coreDrops.push(core);
+  }
+  if(isBoss){ addCore(rand(SPECIAL_CORES),1); coreDrops.push('👑'); gotRare = true; }
+
+  // エリア解放チェック
+  AREAS.forEach(a=>{
+    if(state.stats.defeated >= a.unlock && !state.unlockedAreas.includes(a.id)){
+      state.unlockedAreas.push(a.id);
+      showToastSmall(`🆕 ${a.name} が解放されました!`);
+    }
+  });
+
+  updateQuestProgress('defeat', 1);
+  if(isBoss) updateQuestProgress('boss', 1);
+  updateQuestProgress('coreTotal', totalCoreCount(), true);
+
+  addLog(`${battleState.name}を討伐。 +${goldGain}G +${expGain}EXP コア:${coreDrops.join('')}`);
+
+  // 結果表示
+  const toast = document.getElementById('resultToast');
+  document.getElementById('resultRewards').innerHTML =
+    `💰 +${goldGain}G &nbsp; ⭐ +${expGain}EXP <br> 🧩 ${coreDrops.join(' ')}`;
+  toast.classList.add('show');
+  setTimeout(()=>toast.classList.remove('show'), 2200);
+
+  if(gotRare){
+    const burst = document.getElementById('rareBurst');
+    burst.classList.remove('show'); void burst.offsetWidth;
+    burst.classList.add('show');
+  }
+
+  refreshTopbar();
+  document.getElementById('battleLog').textContent = isBoss ? 'ボスを撃破した!' : '討伐完了!';
+  document.getElementById('enemyIcon').textContent = '✨';
+  document.getElementById('encounterBtn').disabled = false;
+  battleState = null;
+}
+
+document.getElementById('encounterBtn').addEventListener('click', ()=>{
+  if(battleState) return;
+  startEncounter();
+});
+
+/* =========================================================
+   創造ラボ
+========================================================= */
+const LAB_LAYOUT = [
+  [null,null,'title',null,null],
+  [null,null,null,null,null],
+  ['ability',null,'race',null,'ability'],
+  [null,null,null,null,null],
+  [null,null,'element',null,null],
+];
+let labCells = JSON.parse(JSON.stringify(LAB_LAYOUT)).map(row=>row.map(()=>null));
+let selectedCore = null;
+
+function renderLab(){
+  const grid = document.getElementById('labGrid');
+  grid.innerHTML = '';
+  for(let r=0;r<5;r++){
+    for(let c=0;c<5;c++){
+      const role = LAB_LAYOUT[r][c];
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (role==='race' ? ' center':'') + (labCells[r][c] ? ' filled':'');
+      cell.dataset.r = r; cell.dataset.c = c;
+      cell.textContent = labCells[r][c] || '';
+      cell.addEventListener('click', ()=>{
+        if(!role) { showToastSmall('このマスには配置できません'); return; }
+        if(selectedCore){
+          if(labCells[r][c]){
+            // 戻す
+            addCore(labCells[r][c], 1);
+          }
+          if((state.cores[selectedCore]||0) <= 0){ showToastSmall('コアが足りません'); return; }
+          state.cores[selectedCore] -= 1;
+          labCells[r][c] = selectedCore;
+          selectedCore = null;
+          renderLab();
+        } else if(labCells[r][c]){
+          addCore(labCells[r][c],1);
+          labCells[r][c] = null;
+          renderLab();
+        }
+      });
+      grid.appendChild(cell);
+    }
+  }
+  renderCoreTray();
+  updateLabPreview();
+}
+
+function renderCoreTray(){
+  const tray = document.getElementById('coreTray');
+  tray.innerHTML = '';
+  Object.entries(state.cores).filter(([k,v])=>v>0).forEach(([emoji,qty])=>{
+    const chip = document.createElement('div');
+    chip.className = 'core-chip' + (selectedCore===emoji ? ' sel':'');
+    chip.innerHTML = `${emoji}<span class="qty">${qty}</span>`;
+    chip.addEventListener('click', ()=>{
+      selectedCore = (selectedCore===emoji) ? null : emoji;
+      renderCoreTray();
+    });
+    tray.appendChild(chip);
+  });
+  if(tray.innerHTML===''){
+    tray.innerHTML = '<div style="opacity:0.5; font-size:12px;">コアがありません。討伐して集めましょう。</div>';
+  }
+}
+
+function updateLabPreview(){
+  const race = labCells[2][2];
+  const title = labCells[0][2];
+  const elem = labCells[4][2];
+  const prev = document.getElementById('labPreview');
+  if(!race){ prev.textContent = '中央に種族コアを置いてください'; return; }
+  const name = buildMonsterName(race, title, elem);
+  prev.textContent = `プレビュー: ${name}`;
+}
+
+function buildMonsterName(race, title, elem){
+  let n = '';
+  if(elem && TITLE_PREFIX[elem]) n += TITLE_PREFIX[elem];
+  else if(title && TITLE_PREFIX[title]) n += TITLE_PREFIX[title];
+  n += RACE_NAME[race] || race;
+  if(title && TITLE_PREFIX[title]) n += TITLE_PREFIX[title] !== (elem?TITLE_PREFIX[elem]:'') ? '王' : '';
+  return n || '無名の獣';
+}
+
+document.getElementById('createBtn').addEventListener('click', ()=>{
+  const race = labCells[2][2];
+  if(!race){ showToastSmall('種族コアが必要です'); return; }
+  const title = labCells[0][2];
+  const elem = labCells[4][2];
+  const abilities = [labCells[2][0], labCells[2][4]].filter(Boolean);
+  const name = buildMonsterName(race, title, elem);
+  const monster = {
+    id: Date.now(),
+    name,
+    icon: race,
+    elem, title, abilities,
+    createdAt: new Date().toLocaleDateString()
+  };
+  state.monsters.push(monster);
+  state.stats.created += 1;
+  updateQuestProgress('create', 1);
+  addLog(`モンスター「${name}」を創造した。`);
+
+  // クリア
+  for(let r=0;r<5;r++) for(let c=0;c<5;c++) labCells[r][c]=null;
+  selectedCore = null;
+
+  showToastSmall(`✨ 「${name}」が誕生した!`);
+  renderLab();
+});
+
+/* =========================================================
+   図鑑
+========================================================= */
+function renderDex(){
+  document.getElementById('dexCreated').textContent = state.stats.created;
+  document.getElementById('dexDefeated').textContent = state.stats.defeated;
+  document.getElementById('dexBoss').textContent = state.stats.bossDefeated;
+  const list = document.getElementById('monsterList');
+  list.innerHTML = '';
+  if(state.monsters.length===0){
+    list.innerHTML = '<div style="opacity:0.5; font-size:12px;">まだモンスターがいません。創造ラボへ!</div>';
+    return;
+  }
+  state.monsters.slice().reverse().forEach(m=>{
+    const card = document.createElement('div');
+    card.className = 'mon-card';
+    card.innerHTML = `
+      <div class="ico">${m.icon}${m.elem?m.elem:''}</div>
+      <div class="info">
+        <div class="name">${m.name}</div>
+        <div class="sub">作成日: ${m.createdAt} ${m.abilities?.length ? '能力:'+m.abilities.join(''):''}</div>
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+/* =========================================================
+   ショップ
+========================================================= */
+function renderShop(){
+  const body = document.getElementById('shopBody');
+  body.innerHTML = '';
+  SHOP_ITEMS.forEach(item=>{
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.innerHTML = `
+      <div class="ico">${item.icon}</div>
+      <div class="info">
+        <div class="name">${item.name}</div>
+        <div class="desc">${item.desc}</div>
+      </div>
+      <button class="buybtn" ${state.gold<item.price?'disabled':''}>${item.price}G</button>
+    `;
+    div.querySelector('button').addEventListener('click', ()=>{
+      if(state.gold < item.price) return;
+      state.gold -= item.price;
+      applyShopEffect(item.id);
+      refreshTopbar();
+      renderShop();
+    });
+    body.appendChild(div);
+  });
+}
+function applyShopEffect(id){
+  if(id==='core_pack'){
+    for(let i=0;i<3;i++) addCore(rand(ALL_CORES),1);
+    showToastSmall('📦 ランダムコアを3個獲得!');
+  } else if(id==='bag1'){
+    showToastSmall('🎒 バッグが拡張されました');
+  } else if(id==='potion'){
+    showToastSmall('🧪 経験値ブースト発動中(演出のみ)');
+  } else if(id==='gold_charm'){
+    showToastSmall('🪙 ゴールドブースト発動中(演出のみ)');
+  }
+  addLog(`ショップで購入: ${id}`);
+}
+
+/* =========================================================
+   ギルド（クエスト・称号）
+========================================================= */
+function updateQuestProgress(type, amount, isAbsolute){
+  QUESTS.forEach(q=>{
+    if(q.type !== type) return;
+    if(state.questClaimed[q.id]) return;
+    if(isAbsolute){
+      state.questProgress[q.id] = amount;
+    } else {
+      state.questProgress[q.id] = (state.questProgress[q.id]||0) + amount;
+    }
+  });
+}
+
+function renderGuild(){
+  const qBody = document.getElementById('questBody');
+  qBody.innerHTML = '';
+  QUESTS.forEach(q=>{
+    const progress = Math.min(state.questProgress[q.id]||0, q.goal);
+    const done = progress >= q.goal;
+    const claimed = state.questClaimed[q.id];
+    const div = document.createElement('div');
+    div.className = 'quest-item';
+    div.innerHTML = `
+      <div class="ico">${q.icon}</div>
+      <div class="info">
+        <div class="name">${q.name}</div>
+        <div class="desc">${q.desc} (${progress}/${q.goal})</div>
+      </div>
+      <button class="claimbtn" ${(!done||claimed)?'disabled':''}>${claimed?'済':'受取'}</button>
+    `;
+    div.querySelector('button').addEventListener('click', ()=>{
+      if(!done || claimed) return;
+      state.gold += q.reward.gold;
+      state.exp += q.reward.exp;
+      state.questClaimed[q.id] = true;
+      refreshTopbar();
+      showToastSmall(`🎁 +${q.reward.gold}G +${q.reward.exp}EXP`);
+      renderGuild();
+    });
+    qBody.appendChild(div);
+  });
+
+  const tBody = document.getElementById('titleBody');
+  tBody.innerHTML = '';
+  TITLES.forEach((t,i)=>{
+    const unlocked = state.stats.created > i*2 || state.stats.bossDefeated > i;
+    const div = document.createElement('div');
+    div.className = 'shop-item';
+    div.style.opacity = unlocked ? '1':'0.4';
+    div.innerHTML = `<div class="ico">${unlocked?'🏅':'🔒'}</div><div class="info"><div class="name">${t}</div></div>`;
+    tBody.appendChild(div);
+  });
+}
+
+/* =========================================================
+   自宅
+========================================================= */
+function renderHome(){
+  document.getElementById('homeGold').textContent = state.gold+'G';
+  document.getElementById('homeExp').textContent = state.exp;
+  document.getElementById('homeMonCount').textContent = state.monsters.length;
+  const logArea = document.getElementById('logArea');
+  logArea.innerHTML = state.log.map(l=>`<div>${l}</div>`).join('') || '<div style="opacity:0.4">ログはまだありません</div>';
+}
+document.getElementById('saveBtn').addEventListener('click', save);
+
+/* =========================================================
+   メニュー
+========================================================= */
+const menuBtn = document.getElementById('menuBtn');
+const menuSheet = document.getElementById('menuSheet');
+menuBtn.addEventListener('click', ()=> menuSheet.classList.add('show'));
+document.getElementById('closeMenuBtn').addEventListener('click', ()=> menuSheet.classList.remove('show'));
+menuSheet.addEventListener('click', (e)=>{ if(e.target===menuSheet) menuSheet.classList.remove('show'); });
+document.querySelectorAll('.menu-row[data-go]').forEach(row=>{
+  row.addEventListener('click', ()=>{
+    showScreen(row.dataset.go);
+    menuSheet.classList.remove('show');
+  });
+});
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  if(confirm('本当にすべてのデータをリセットしますか？')){
+    localStorage.removeItem('emoji_core_hunter_save');
+    location.reload();
+  }
+});
+
+/* =========================================================
+   初期化
+========================================================= */
+function init(){
+  load();
+  // 初期コアを少し付与（初回プレイ向け）
+  if(totalCoreCount()===0 && state.monsters.length===0 && state.stats.defeated===0){
+    addCore('🐺',2); addCore('🔥',2); addCore('👑',1);
+    addLog('冒険を開始した。');
+  }
+  refreshTopbar();
+  showScreen('world');
+  setInterval(save, 30000); // 自動セーブ
+}
+init();
+
+})();
+</script>
+</body>
+</html>
